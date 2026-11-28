@@ -1290,6 +1290,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .blood-inventory-section { min-width: 0; padding: 16px; border: 1px solid rgba(255,255,255,.82); border-radius: 18px; background: rgba(255,255,255,.76); box-shadow: 0 13px 34px rgba(48,62,70,.055), inset 0 1px 0 rgba(255,255,255,.85); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 .blood-inventory-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .blood-inventory-section-heading .pulse-kicker { margin-bottom: 6px; }
+.blood-inventory-management .blood-inventory-section[aria-labelledby="group-inventory-title"] .pulse-kicker { color: #24715f; }
 .blood-inventory-section-heading h2 { margin: 0; color: #183043; font-size: 15px; letter-spacing: -.03em; }
 .blood-inventory-section-heading p:not(.pulse-kicker) { margin: 4px 0 0; color: #819098; font-size: 9px; line-height: 1.45; }
 .blood-inventory-updated { display: inline-flex; align-items: center; gap: 5px; color: #71818a; font-size: 8px; white-space: nowrap; }
