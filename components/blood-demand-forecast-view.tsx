@@ -1,8 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import useSWR from 'swr'
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, CircleAlert, FileText, Sparkles, TrendingUp } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { getBloodInventoryDashboard } from '@/app/actions/blood-inventory'
+import { getHospitalDeliveryRequests } from '@/app/actions/hospital-delivery-tracking'
 
 const sevenDayForecast = [
   { day: 'Mon', demand: 143, reserve: 150 },
@@ -69,11 +72,54 @@ function ForecastTooltip({ active, payload, label }: { active?: boolean; payload
 export default function BloodDemandForecastView({ profileName }: { profileName: string }) {
   const [range, setRange] = useState<7 | 30>(7)
   const [expandedReport, setExpandedReport] = useState<string | null>(null)
+  const { data: inventoryData } = useSWR('blood-inventory-dashboard', getBloodInventoryDashboard, { refreshInterval: 15000 })
+  const { data: requestsData } = useSWR('hospital-delivery-requests', getHospitalDeliveryRequests, { refreshInterval: 15000 })
+
+  const openRequests = useMemo(
+    () => (requestsData ?? []).filter((r) => !['Received', 'Completed', 'Cancelled'].includes(r.deliveryStatus)),
+    [requestsData],
+  )
+
   const forecastData = range === 7 ? sevenDayForecast : thirtyDayForecast
   const totalDemand = useMemo(() => forecastData.reduce((sum, day) => sum + day.demand, 0), [forecastData])
   const peakDay = forecastData.reduce((peak, day) => day.demand > peak.demand ? day : peak, forecastData[0])
-  const groupData = groupForecast.map((item) => ({ ...item, demand: range === 7 ? item.demand : Math.round(item.demand * 4.2) }))
-  const componentData = componentForecast.map((item) => ({ ...item, demand: range === 7 ? item.sevenDay : item.thirtyDay, stock: range === 7 ? item.stock : item.thirtyDayStock }))
+
+  const groupData = useMemo(() => {
+    const stockByGroup = new Map<string, number>()
+    for (const row of inventoryData?.stock ?? []) {
+      stockByGroup.set(row.group, (stockByGroup.get(row.group) ?? 0) + row.units)
+    }
+    const openByGroup = new Map<string, number>()
+    for (const req of openRequests) {
+      openByGroup.set(req.bloodGroup, (openByGroup.get(req.bloodGroup) ?? 0) + req.requiredUnits)
+    }
+    return groupForecast.map((item) => ({
+      ...item,
+      stock: stockByGroup.get(item.group) ?? item.stock,
+      demand: (range === 7 ? item.demand : Math.round(item.demand * 4.2)) + (openByGroup.get(item.group) ?? 0),
+    }))
+  }, [inventoryData, openRequests, range])
+
+  const componentData = useMemo(() => {
+    const stockByComponent = new Map<string, number>()
+    for (const row of inventoryData?.stock ?? []) {
+      stockByComponent.set(row.component, (stockByComponent.get(row.component) ?? 0) + row.units)
+    }
+    const openByComponent = new Map<string, number>()
+    for (const req of openRequests) {
+      openByComponent.set(req.bloodComponent, (openByComponent.get(req.bloodComponent) ?? 0) + req.requiredUnits)
+    }
+    return componentForecast.map((item) => {
+      const liveStock = stockByComponent.get(item.component)
+      const liveOpen = openByComponent.get(item.component) ?? 0
+      return {
+        ...item,
+        demand: (range === 7 ? item.sevenDay : item.thirtyDay) + liveOpen,
+        stock: liveStock !== undefined ? liveStock : (range === 7 ? item.stock : item.thirtyDayStock),
+      }
+    })
+  }, [inventoryData, openRequests, range])
+
   const gapCount = componentData.filter((item) => item.demand > item.stock).length
 
   return (
